@@ -17,7 +17,8 @@ disagree, the code wins. The full list of environment variables and the operatio
 
 | Route | Meaning |
 |---|---|
-| `GET /v1/health` | `{version, encoder:"x264", gpu: null or {api,renderer,version}, cores:{snes:[..],n64:[..],psp:[..]}, isolation:{...}, limits:{...}}`. Core names are `server_<name>`; GPU cores are listed only when an EGL/GL context could be created at start. |
+| `GET /v1/manifest` | Plugin manifest for the Totv registry (Totv `docs/plugins.md` section 2): `{contract:1, id:"totv-streaming", name:"Totv Streaming", version, kind:"server-component", capabilities:["games.stream"], requires:{totv:">=0.4.0"}, license:"GPL-3.0-or-later", homepage}`. `version` is the binary's, the same as `/v1/health`. Same bearer as every route (`401` without), no redirect, static and well under 16 KB. |
+| `GET /v1/health` | `{contract:1, version, encoder:"x264", gpu: null or {api,renderer,version}, cores:{snes:[..],n64:[..],psp:[..]}, isolation:{...}, limits:{...}}`. Core names are `server_<name>`; GPU cores are listed only when an EGL/GL context could be created at start. |
 | `GET /v1/sessions` | `[{id, state}, ...]` |
 | `POST /v1/sessions` | Creates a session (body below). `201 {"id"}`. |
 | `GET /v1/sessions/{id}` | `{state, playedMs, peers:[{peerId, slot, state}], stats:{...}, quality, aspect, output, kbpsCeiling, fps, overBudget, suggestQuality}` (counters and latency percentiles; `quality` `high`/`safe`, `aspect` the current picture placement (below), `output` `WxH` of the stream, `kbpsCeiling` the VBV cap, `fps` the core's frame rate; `overBudget` true when the host's per-frame time p95 stayed above `TOTV_STREAM_HOSTMS_P95_X10`/10 ms (default 12) for 3 windows of 120 frames, and then `suggestQuality` is `"safe"`: the Totv can offer to restart the game lower). `404 not_found` if unknown. |

@@ -72,6 +72,7 @@ func (s *server) authOK(r *http.Request) bool {
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", s.health)
+	mux.HandleFunc("GET /v1/manifest", s.manifest)
 	mux.HandleFunc("GET /v1/sessions", s.list)
 	mux.HandleFunc("POST /v1/sessions", s.create)
 	mux.HandleFunc("GET /v1/sessions/{id}", s.status)
@@ -103,12 +104,24 @@ func (s *server) availableCores() map[string][]string {
 	return cores
 }
 
+// pluginContract is the Totv plugin contract version (docs/plugins.md of the Totv, section 7): same value in /v1/manifest and /v1/health.
+const pluginContract = 1
+
+// manifest is `GET /v1/manifest`: static, small, same bearer as every route. Field set follows the Totv registry (no forbidden fields).
+func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{
+		"contract": pluginContract, "id": "totv-streaming", "name": "Totv Streaming", "version": version,
+		"kind": "server-component", "capabilities": []string{"games.stream"}, "requires": map[string]string{"totv": ">=0.4.0"},
+		"license": "GPL-3.0-or-later", "homepage": "https://github.com/victobriel/totv-streaming",
+	})
+}
+
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
 	var gpu any
 	if s.gpu.OK {
 		gpu = map[string]any{"api": "egl+opengl", "renderer": s.gpu.Renderer, "version": s.gpu.Version}
 	}
-	writeJSON(w, 200, map[string]any{"version": version, "encoder": "x264", "gpu": gpu, "cores": s.availableCores(), "isolation": s.iso, "limits": s.limitsView(), "ps2": s.ps2Health(),
+	writeJSON(w, 200, map[string]any{"contract": pluginContract, "version": version, "encoder": "x264", "gpu": gpu, "cores": s.availableCores(), "isolation": s.iso, "limits": s.limitsView(), "ps2": s.ps2Health(),
 		"multiplayer": s.multiplayerView(), "maxPeers": s.cfg.maxPeers(), "maxSessions": s.cfg.maxSessions()})
 }
 

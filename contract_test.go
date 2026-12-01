@@ -56,6 +56,40 @@ func TestHealthContract(t *testing.T) {
 	}
 }
 
+func TestManifest(t *testing.T) {
+	e := newEnv(t, nil)
+	for _, sec := range []string{"", "wrong"} {
+		if code, m, raw := e.call("GET", "/v1/manifest", nil, sec); code != 401 || m["error"] != "unauthorized" {
+			t.Fatalf("secret %q: %d %s", sec, code, raw)
+		}
+	}
+	code, m, raw := e.call("GET", "/v1/manifest", nil, testSecret)
+	if code != 200 || len(raw) > 16*1024 {
+		t.Fatalf("%d (%d bytes)", code, len(raw))
+	}
+	for k, want := range map[string]any{"contract": float64(1), "id": "totv-streaming", "name": "Totv Streaming", "version": version,
+		"kind": "server-component", "license": "GPL-3.0-or-later", "homepage": "https://github.com/victobriel/totv-streaming"} {
+		if m[k] != want {
+			t.Fatalf("%s = %v, want %v: %s", k, m[k], want, raw)
+		}
+	}
+	if c, _ := m["capabilities"].([]any); len(c) != 1 || c[0] != "games.stream" {
+		t.Fatalf("capabilities: %s", raw)
+	}
+	if r, _ := m["requires"].(map[string]any); r["totv"] != ">=0.4.0" {
+		t.Fatalf("requires: %s", raw)
+	}
+	for _, k := range []string{"main", "entry", "scripts", "routes", "icon", "icons", "url", "path", "headers", "sql", "env", "command"} {
+		if _, bad := m[k]; bad {
+			t.Fatalf("forbidden field %q: %s", k, raw)
+		}
+	}
+	_, h, _ := e.call("GET", "/v1/health", nil, testSecret)
+	if h["contract"] != float64(1) || h["version"] != m["version"] {
+		t.Fatalf("health contract/version: %v %v", h["contract"], h["version"])
+	}
+}
+
 func TestSessionValidation(t *testing.T) {
 	e := newEnv(t, nil)
 	bad := func(mut func(map[string]any), want int) {
